@@ -47,48 +47,52 @@ h1 {
 }
 
 .selector-matrix {
-    --cell: clamp(22px, 3.6vw, 36px);
     --gap: 12px;
 
     display: grid;
-    grid-template-columns: var(--cell) auto;
-    grid-template-rows: var(--cell) auto;
+    grid-template-columns: repeat(11, minmax(0, 1fr));
     gap: var(--gap);
     justify-content: center;
+    align-items: start;
     margin-bottom: 30px;
-    overflow-x: auto;
-    padding-bottom: 2px;
+    max-width: 100%;
 }
 
 .matrix-corner {
-    width: var(--cell);
-    height: var(--cell);
+    grid-column: 1;
+    grid-row: 1;
 }
 
 .col-selectors {
+    grid-column: 2 / span 10;
+    grid-row: 1;
     display: grid;
-    grid-template-columns: repeat(10, var(--cell));
+    grid-template-columns: repeat(10, minmax(0, 1fr));
     gap: var(--gap);
     align-items: start;
 }
 
 .row-selectors {
+    grid-column: 1;
+    grid-row: 2 / span 10;
     display: grid;
-    grid-template-rows: repeat(10, var(--cell));
+    grid-template-rows: repeat(10, minmax(0, 1fr));
     gap: var(--gap);
     align-items: start;
 }
 
 .grid-container {
+    grid-column: 2 / span 10;
+    grid-row: 2 / span 10;
     display: grid;
-    grid-template-columns: repeat(10, var(--cell));
+    grid-template-columns: repeat(10, minmax(0, 1fr));
     gap: var(--gap);
 }
 
 .selector-cell {
     position: relative;
-    width: var(--cell);
-    height: var(--cell);
+    width: 100%;
+    aspect-ratio: 1;
 }
 
 .selector-toggle {
@@ -148,8 +152,8 @@ h1 {
 
 .checkbox-wrapper {
     position: relative;
-    width: var(--cell);
-    height: var(--cell);
+    width: 100%;
+    aspect-ratio: 1;
 }
 
 .checkbox-wrapper input[type="checkbox"] {
