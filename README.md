@@ -2,6 +2,8 @@
 
 A lightweight, browser-based addition facts quiz. Pick which addend pairs (1-10 by 1-10) you want to practice, then solve timed multiple-choice questions with live scoring.
 
+<img src="Math Facts Game Area.png" alt="Game Play Area" width="400"> <img src="Math Facts Selection Screen.png" alt="Game Play Area" width="400">
+
 ## Quick start
 
 - Open `index.html` in a browser. No build or install steps required.
