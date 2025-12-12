@@ -1,4 +1,4 @@
-# Math Fact Team Quiz
+# Math Fact Quiz
 
 A lightweight, browser-based addition facts quiz. Pick which addend pairs (1-10 by 1-10) you want to practice, then solve timed multiple-choice questions with live scoring.
 
