@@ -7,7 +7,11 @@ const gameState = {
     currentOptions: null,
     answered: false,
     isDragging: false,
-    dragMode: null // 'check' or 'uncheck'
+    dragMode: null, // 'check' or 'uncheck'
+    dragPending: false,
+    dragStartX: 0,
+    dragStartY: 0,
+    dragStartCheckbox: null
 };
 
 // DOM Elements
@@ -46,7 +50,7 @@ function createRowColSelectors() {
         checkbox.addEventListener('change', () => toggleRow(i));
 
         const label = document.createElement('label');
-        label.className = 'selector-label';
+        label.className = 'selector-label selector-label--row';
         label.htmlFor = `row-toggle-${i}`;
         label.title = `Toggle row ${i}`;
 
@@ -68,7 +72,7 @@ function createRowColSelectors() {
         checkbox.addEventListener('change', () => toggleCol(j));
 
         const label = document.createElement('label');
-        label.className = 'selector-label';
+        label.className = 'selector-label selector-label--col';
         label.htmlFor = `col-toggle-${j}`;
         label.title = `Toggle column ${j}`;
 
@@ -111,6 +115,14 @@ function createAddendGrid() {
             // Drag-select must bind to the visible label (input is hidden)
             label.addEventListener('mousedown', (e) => startDragOnCell(e, checkbox));
             label.addEventListener('mouseenter', () => dragOverCell(checkbox));
+            // Ensure single clicks still allow per-cell toggle after bulk row/col selection
+            label.addEventListener('click', () => {
+                if (!gameState.isDragging) {
+                    // underlying checkbox already toggled by the label association
+                    // just refresh counts and row/col toggle states
+                    setTimeout(updateSelectionCount, 0);
+                }
+            });
             
             wrapper.appendChild(checkbox);
             wrapper.appendChild(label);
@@ -159,6 +171,7 @@ function attachEventListeners() {
     clearAllBtn.addEventListener('click', clearAll);
     selectAllToggle.addEventListener('change', toggleSelectAll);
     document.addEventListener('mouseup', endDrag);
+    document.addEventListener('mousemove', maybeStartDragFromMove);
 }
 
 // Start the game
@@ -340,9 +353,13 @@ function startDragOnCell(e, checkbox) {
     if (e.button !== 0) return;
     e.preventDefault();
 
-    gameState.isDragging = true;
+    // Set pending drag and record start position; do NOT toggle yet
+    gameState.dragPending = true;
+    gameState.dragStartX = e.clientX;
+    gameState.dragStartY = e.clientY;
+    gameState.dragStartCheckbox = checkbox;
+    // Store desired mode based on initial cell state
     gameState.dragMode = !checkbox.checked;
-    checkbox.checked = gameState.dragMode;
 }
 
 function dragOverCell(checkbox) {
@@ -351,9 +368,39 @@ function dragOverCell(checkbox) {
 }
 
 function endDrag() {
-    if (!gameState.isDragging) return;
+    if (!gameState.isDragging && !gameState.dragPending) return;
+
+    // If we never entered drag mode, treat as a normal click-toggle on the start cell.
+    if (gameState.dragPending && gameState.dragStartCheckbox) {
+        gameState.dragStartCheckbox.checked = gameState.dragMode;
+    }
+
     gameState.isDragging = false;
+    gameState.dragPending = false;
+    gameState.dragStartCheckbox = null;
     updateSelectionCount();
+    // Restore text selection
+    document.body.style.userSelect = '';
+}
+
+// If mouse moved enough while dragPending, enter drag mode and apply to current cell under cursor
+function maybeStartDragFromMove(e) {
+    if (!gameState.dragPending) return;
+    const dx = Math.abs(e.clientX - gameState.dragStartX);
+    const dy = Math.abs(e.clientY - gameState.dragStartY);
+    const threshold = 4; // pixels
+    if (dx + dy >= threshold) {
+        gameState.dragPending = false;
+        gameState.isDragging = true;
+
+        // Apply to the initial cell immediately so the first cell is included
+        if (gameState.dragStartCheckbox) {
+            gameState.dragStartCheckbox.checked = gameState.dragMode;
+        }
+
+        // Prevent text selection while dragging
+        document.body.style.userSelect = 'none';
+    }
 }
 
 // Toggle select all

@@ -111,6 +111,25 @@ h1 {
     user-select: none;
 }
 
+/* Icons for selector labels */
+.selector-label--row::after {
+    content: "→";
+    font-size: 18px;
+    color: #666;
+}
+
+.selector-label--col::after {
+    content: "↓";
+    font-size: 18px;
+    color: #666;
+}
+
+.selector-label--all::after {
+    content: "★";
+    font-size: 16px;
+    color: #666;
+}
+
 .selector-label:hover {
     border-color: #667eea;
     background: #f0f3ff;
@@ -119,6 +138,12 @@ h1 {
 .selector-toggle:checked + .selector-label {
     background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
     border-color: #667eea;
+}
+
+.selector-toggle:checked + .selector-label.selector-label--row::after,
+.selector-toggle:checked + .selector-label.selector-label--col::after,
+.selector-toggle:checked + .selector-label.selector-label--all::after {
+    color: #fff;
 }
 
 .checkbox-wrapper {
