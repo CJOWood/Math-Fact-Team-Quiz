@@ -18,7 +18,7 @@ const startGameBtn = document.getElementById('startGameBtn');
 const backBtn = document.getElementById('backBtn');
 const selectAllBtn = document.getElementById('selectAllBtn');
 const clearAllBtn = document.getElementById('clearAllBtn');
-const selectAllBox = document.getElementById('selectAllBox');
+const selectAllToggle = document.getElementById('selectAllToggle');
 const selectionCount = document.getElementById('selectionCount');
 const factDisplay = document.getElementById('factDisplay');
 const optionsContainer = document.getElementById('optionsContainer');
@@ -29,27 +29,52 @@ const incorrectCountDisplay = document.getElementById('incorrectCount');
 function createRowColSelectors() {
     const rowSelectors = document.getElementById('rowSelectors');
     const colSelectors = document.getElementById('colSelectors');
+
+    rowSelectors.innerHTML = '';
+    colSelectors.innerHTML = '';
     
     // Row selectors (1-10 for first addend)
     for (let i = 1; i <= 10; i++) {
-        const label = document.createElement('label');
+        const cell = document.createElement('div');
+        cell.className = 'selector-cell';
+
         const checkbox = document.createElement('input');
         checkbox.type = 'checkbox';
-        checkbox.dataset.row = i;
+        checkbox.className = 'selector-toggle';
+        checkbox.id = `row-toggle-${i}`;
+        checkbox.dataset.row = String(i);
         checkbox.addEventListener('change', () => toggleRow(i));
-        label.appendChild(checkbox);
-        rowSelectors.appendChild(label);
+
+        const label = document.createElement('label');
+        label.className = 'selector-label';
+        label.htmlFor = `row-toggle-${i}`;
+        label.title = `Toggle row ${i}`;
+
+        cell.appendChild(checkbox);
+        cell.appendChild(label);
+        rowSelectors.appendChild(cell);
     }
     
     // Column selectors (1-10 for second addend)
     for (let j = 1; j <= 10; j++) {
-        const label = document.createElement('label');
+        const cell = document.createElement('div');
+        cell.className = 'selector-cell';
+
         const checkbox = document.createElement('input');
         checkbox.type = 'checkbox';
-        checkbox.dataset.col = j;
+        checkbox.className = 'selector-toggle';
+        checkbox.id = `col-toggle-${j}`;
+        checkbox.dataset.col = String(j);
         checkbox.addEventListener('change', () => toggleCol(j));
-        label.appendChild(checkbox);
-        colSelectors.appendChild(label);
+
+        const label = document.createElement('label');
+        label.className = 'selector-label';
+        label.htmlFor = `col-toggle-${j}`;
+        label.title = `Toggle column ${j}`;
+
+        cell.appendChild(checkbox);
+        cell.appendChild(label);
+        colSelectors.appendChild(cell);
     }
 }
 
@@ -62,6 +87,7 @@ function init() {
 
 // Create 10x10 checkbox grid
 function createAddendGrid() {
+    gridContainer.innerHTML = '';
     let cellId = 0;
     for (let i = 1; i <= 10; i++) {
         for (let j = 1; j <= 10; j++) {
@@ -81,9 +107,10 @@ function createAddendGrid() {
             label.textContent = `${i}+${j}`;
             
             checkbox.addEventListener('change', updateSelectionCount);
-            checkbox.addEventListener('mousedown', startDrag);
-            checkbox.addEventListener('mouseover', dragSelect);
-            checkbox.addEventListener('mouseup', endDrag);
+
+            // Drag-select must bind to the visible label (input is hidden)
+            label.addEventListener('mousedown', (e) => startDragOnCell(e, checkbox));
+            label.addEventListener('mouseenter', () => dragOverCell(checkbox));
             
             wrapper.appendChild(checkbox);
             wrapper.appendChild(label);
@@ -130,7 +157,8 @@ function attachEventListeners() {
     backBtn.addEventListener('click', backToSelector);
     selectAllBtn.addEventListener('click', selectAll);
     clearAllBtn.addEventListener('click', clearAll);
-    selectAllBox.addEventListener('click', toggleSelectAll);
+    selectAllToggle.addEventListener('change', toggleSelectAll);
+    document.addEventListener('mouseup', endDrag);
 }
 
 // Start the game
@@ -266,26 +294,28 @@ function backToSelector() {
 
 // Toggle entire row
 function toggleRow(row) {
+    const rowToggle = document.querySelector(`#rowSelectors input[data-row=\"${row}\"]`);
+    const shouldCheck = !!rowToggle?.checked;
+
     for (let j = 1; j <= 10; j++) {
-        const checkbox = document.querySelector(`input[data-addend1="${row}"][data-addend2="${j}"]`);
-        if (checkbox) {
-            checkbox.checked = !checkbox.checked;
-        }
+        const checkbox = document.querySelector(`input[data-addend1=\"${row}\"][data-addend2=\"${j}\"]`);
+        if (checkbox) checkbox.checked = shouldCheck;
     }
+
     updateSelectionCount();
-    updateRowColCheckboxes();
 }
 
 // Toggle entire column
 function toggleCol(col) {
+    const colToggle = document.querySelector(`#colSelectors input[data-col=\"${col}\"]`);
+    const shouldCheck = !!colToggle?.checked;
+
     for (let i = 1; i <= 10; i++) {
-        const checkbox = document.querySelector(`input[data-addend1="${i}"][data-addend2="${col}"]`);
-        if (checkbox) {
-            checkbox.checked = !checkbox.checked;
-        }
+        const checkbox = document.querySelector(`input[data-addend1=\"${i}\"][data-addend2=\"${col}\"]`);
+        if (checkbox) checkbox.checked = shouldCheck;
     }
+
     updateSelectionCount();
-    updateRowColCheckboxes();
 }
 
 // Update row/col checkbox states based on grid
@@ -306,20 +336,22 @@ function updateRowColCheckboxes() {
 }
 
 // Drag selection functions
-function startDrag(e) {
-    if (e.button !== 0) return; // Only left mouse button
+function startDragOnCell(e, checkbox) {
+    if (e.button !== 0) return;
+    e.preventDefault();
+
     gameState.isDragging = true;
-    gameState.dragMode = !e.target.checked; // Check if unchecked to determine mode
+    gameState.dragMode = !checkbox.checked;
+    checkbox.checked = gameState.dragMode;
 }
 
-function dragSelect(e) {
+function dragOverCell(checkbox) {
     if (!gameState.isDragging) return;
-    if (e.target.type === 'checkbox') {
-        e.target.checked = gameState.dragMode;
-    }
+    checkbox.checked = gameState.dragMode;
 }
 
 function endDrag() {
+    if (!gameState.isDragging) return;
     gameState.isDragging = false;
     updateSelectionCount();
 }
@@ -327,24 +359,19 @@ function endDrag() {
 // Toggle select all
 function toggleSelectAll() {
     const allCheckboxes = document.querySelectorAll('#gridContainer input[type="checkbox"]');
-    const allChecked = Array.from(allCheckboxes).every(cb => cb.checked);
-    
+    const shouldCheck = !!selectAllToggle.checked;
+
     allCheckboxes.forEach(cb => {
-        cb.checked = !allChecked;
+        cb.checked = shouldCheck;
     });
     updateSelectionCount();
 }
 
-// Update select all box appearance
+// Update select-all toggle based on grid state
 function updateSelectAllBox() {
     const allCheckboxes = document.querySelectorAll('#gridContainer input[type="checkbox"]');
-    const allChecked = Array.from(allCheckboxes).every(cb => cb.checked) && allCheckboxes.length > 0;
-    
-    if (allChecked) {
-        selectAllBox.classList.add('all-selected');
-    } else {
-        selectAllBox.classList.remove('all-selected');
-    }
+    const allChecked = allCheckboxes.length > 0 && Array.from(allCheckboxes).every(cb => cb.checked);
+    selectAllToggle.checked = allChecked;
 }
 
 // Initialize on page load
