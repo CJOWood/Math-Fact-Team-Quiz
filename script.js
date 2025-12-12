@@ -11,7 +11,8 @@ const gameState = {
     dragPending: false,
     dragStartX: 0,
     dragStartY: 0,
-    dragStartCheckbox: null
+    dragStartCheckbox: null,
+    dragApplyFn: null
 };
 
 // DOM Elements
@@ -54,6 +55,11 @@ function createRowColSelectors() {
         label.htmlFor = `row-toggle-${i}`;
         label.title = `Toggle row ${i}`;
 
+        // Drag across row selectors to bulk apply multiple rows
+        label.addEventListener('mousedown', (e) => startDragOnCell(e, checkbox, applyRowSelector, true));
+        label.addEventListener('mouseenter', () => dragOverCell(checkbox));
+        label.addEventListener('click', (e) => e.preventDefault());
+
         cell.appendChild(checkbox);
         cell.appendChild(label);
         rowSelectors.appendChild(cell);
@@ -76,6 +82,11 @@ function createRowColSelectors() {
         label.htmlFor = `col-toggle-${j}`;
         label.title = `Toggle column ${j}`;
 
+        // Drag across column selectors to bulk apply multiple columns
+        label.addEventListener('mousedown', (e) => startDragOnCell(e, checkbox, applyColSelector, true));
+        label.addEventListener('mouseenter', () => dragOverCell(checkbox));
+        label.addEventListener('click', (e) => e.preventDefault());
+
         cell.appendChild(checkbox);
         cell.appendChild(label);
         colSelectors.appendChild(cell);
@@ -87,6 +98,7 @@ function init() {
     createRowColSelectors();
     createAddendGrid();
     attachEventListeners();
+    updateSelectionCount();
 }
 
 // Create 10x10 checkbox grid
@@ -113,15 +125,11 @@ function createAddendGrid() {
             checkbox.addEventListener('change', updateSelectionCount);
 
             // Drag-select must bind to the visible label (input is hidden)
-            label.addEventListener('mousedown', (e) => startDragOnCell(e, checkbox));
+            label.addEventListener('mousedown', (e) => startDragOnCell(e, checkbox, applyFactCell));
             label.addEventListener('mouseenter', () => dragOverCell(checkbox));
-            // Ensure single clicks still allow per-cell toggle after bulk row/col selection
-            label.addEventListener('click', () => {
-                if (!gameState.isDragging) {
-                    // underlying checkbox already toggled by the label association
-                    // just refresh counts and row/col toggle states
-                    setTimeout(updateSelectionCount, 0);
-                }
+            label.addEventListener('click', (e) => {
+                // We manage toggling manually; stop native label toggle.
+                e.preventDefault();
             });
             
             wrapper.appendChild(checkbox);
@@ -172,6 +180,13 @@ function attachEventListeners() {
     selectAllToggle.addEventListener('change', toggleSelectAll);
     document.addEventListener('mouseup', endDrag);
     document.addEventListener('mousemove', maybeStartDragFromMove);
+
+    // Let the corner (select-all) participate in drag like other selector cells
+    const selectAllLabel = document.querySelector('label[for="selectAllToggle"]');
+    if (selectAllLabel) {
+        selectAllLabel.addEventListener('mousedown', (e) => startDragOnCell(e, selectAllToggle, applySelectAll, true));
+        selectAllLabel.addEventListener('click', (e) => e.preventDefault());
+    }
 }
 
 // Start the game
@@ -331,6 +346,46 @@ function toggleCol(col) {
     updateSelectionCount();
 }
 
+function applyFactCell(checkbox, shouldCheck) {
+    checkbox.checked = shouldCheck;
+}
+
+function applyRowSelector(rowToggleCheckbox, shouldCheck) {
+    rowToggleCheckbox.checked = shouldCheck;
+    const row = Number(rowToggleCheckbox.dataset.row);
+    if (!Number.isFinite(row)) return;
+    applyRow(row, shouldCheck);
+}
+
+function applyColSelector(colToggleCheckbox, shouldCheck) {
+    colToggleCheckbox.checked = shouldCheck;
+    const col = Number(colToggleCheckbox.dataset.col);
+    if (!Number.isFinite(col)) return;
+    applyCol(col, shouldCheck);
+}
+
+function applyRow(row, shouldCheck) {
+    for (let j = 1; j <= 10; j++) {
+        const checkbox = document.querySelector(`input[data-addend1=\"${row}\"][data-addend2=\"${j}\"]`);
+        if (checkbox) checkbox.checked = shouldCheck;
+    }
+}
+
+function applyCol(col, shouldCheck) {
+    for (let i = 1; i <= 10; i++) {
+        const checkbox = document.querySelector(`input[data-addend1=\"${i}\"][data-addend2=\"${col}\"]`);
+        if (checkbox) checkbox.checked = shouldCheck;
+    }
+}
+
+function applySelectAll(_checkbox, shouldCheck) {
+    selectAllToggle.checked = shouldCheck;
+    const allCheckboxes = document.querySelectorAll('#gridContainer input[type="checkbox"]');
+    allCheckboxes.forEach(cb => {
+        cb.checked = shouldCheck;
+    });
+}
+
 // Update row/col checkbox states based on grid
 function updateRowColCheckboxes() {
     for (let i = 1; i <= 10; i++) {
@@ -349,7 +404,7 @@ function updateRowColCheckboxes() {
 }
 
 // Drag selection functions
-function startDragOnCell(e, checkbox) {
+function startDragOnCell(e, checkbox, applyFn, immediate = false) {
     if (e.button !== 0) return;
     e.preventDefault();
 
@@ -358,13 +413,30 @@ function startDragOnCell(e, checkbox) {
     gameState.dragStartX = e.clientX;
     gameState.dragStartY = e.clientY;
     gameState.dragStartCheckbox = checkbox;
+    gameState.dragApplyFn = applyFn;
     // Store desired mode based on initial cell state
     gameState.dragMode = !checkbox.checked;
+
+    if (immediate) {
+        gameState.dragPending = false;
+        gameState.isDragging = true;
+        if (gameState.dragApplyFn) {
+            gameState.dragApplyFn(gameState.dragStartCheckbox, gameState.dragMode);
+        } else {
+            gameState.dragStartCheckbox.checked = gameState.dragMode;
+        }
+        document.body.style.userSelect = 'none';
+    }
 }
 
 function dragOverCell(checkbox) {
     if (!gameState.isDragging) return;
-    checkbox.checked = gameState.dragMode;
+    if (gameState.dragApplyFn) {
+        // For fact cells, apply to the checkbox directly.
+        gameState.dragApplyFn(checkbox, gameState.dragMode);
+    } else {
+        checkbox.checked = gameState.dragMode;
+    }
 }
 
 function endDrag() {
@@ -372,12 +444,17 @@ function endDrag() {
 
     // If we never entered drag mode, treat as a normal click-toggle on the start cell.
     if (gameState.dragPending && gameState.dragStartCheckbox) {
-        gameState.dragStartCheckbox.checked = gameState.dragMode;
+        if (gameState.dragApplyFn) {
+            gameState.dragApplyFn(gameState.dragStartCheckbox, gameState.dragMode);
+        } else {
+            gameState.dragStartCheckbox.checked = gameState.dragMode;
+        }
     }
 
     gameState.isDragging = false;
     gameState.dragPending = false;
     gameState.dragStartCheckbox = null;
+    gameState.dragApplyFn = null;
     updateSelectionCount();
     // Restore text selection
     document.body.style.userSelect = '';
@@ -395,7 +472,11 @@ function maybeStartDragFromMove(e) {
 
         // Apply to the initial cell immediately so the first cell is included
         if (gameState.dragStartCheckbox) {
-            gameState.dragStartCheckbox.checked = gameState.dragMode;
+            if (gameState.dragApplyFn) {
+                gameState.dragApplyFn(gameState.dragStartCheckbox, gameState.dragMode);
+            } else {
+                gameState.dragStartCheckbox.checked = gameState.dragMode;
+            }
         }
 
         // Prevent text selection while dragging
