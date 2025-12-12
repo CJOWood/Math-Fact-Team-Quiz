@@ -237,7 +237,7 @@ h1 {
 }
 
 .fact {
-    font-size: 36px;
+    font-size: 64px;
     text-align: center;
     color: #333;
     padding: 20px;
@@ -249,17 +249,18 @@ h1 {
 
 .options-grid {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 12px;
-    margin-bottom: 20px;
+    grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+    gap: 8px;
+    margin: 0 auto 20px;
+    max-width: 900px;
 }
 
 .option-btn {
-    padding: 20px;
+    padding: 22px 16px;
     border: 2px solid #ddd;
     background: white;
     border-radius: 8px;
-    font-size: 18px;
+    font-size: 24px;
     font-weight: 600;
     cursor: pointer;
     transition: all 0.2s ease;

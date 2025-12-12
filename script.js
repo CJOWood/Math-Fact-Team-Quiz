@@ -214,29 +214,46 @@ function generateNewFact() {
     
     generateOptions();
     displayFact();
+    displayOptions();
 }
 
-// Generate 5 answer options
+// Generate answer options (1 correct + 5 wrong)
 function generateOptions() {
+    const desiredCount = 6;
     const correctAnswer = gameState.currentFact.answer;
-    const options = new Set([correctAnswer]);
-    
+
+    // Candidate wrong answers
+    const candidateSet = new Set();
+
+    // Start with sums from the selected addend pairs
     const pairs = Array.from(gameState.selectedAddends);
-    
-    // Generate plausible wrong answers from selected addend pairs
-    while (options.size < 5) {
-        const randomPair = pairs[Math.floor(Math.random() * pairs.length)];
-        const [a, b] = randomPair.split(',').map(Number);
-        const wrongAnswer = a + b;
-        
-        // Avoid duplicates and correct answer
-        if (wrongAnswer !== correctAnswer) {
-            options.add(wrongAnswer);
+    pairs.forEach(pair => {
+        const [a, b] = pair.split(',').map(Number);
+        const sum = a + b;
+        if (sum !== correctAnswer) candidateSet.add(sum);
+    });
+
+    // Add all other possible sums (2-20) to widen the pool
+    for (let n = 2; n <= 20; n++) {
+        if (n !== correctAnswer) candidateSet.add(n);
+    }
+
+    // Shuffle candidates and take the first needed wrong answers
+    const candidates = Array.from(candidateSet).sort(() => Math.random() - 0.5);
+    const wrongAnswers = candidates.slice(0, Math.max(0, desiredCount - 1));
+
+    // If somehow short, generate random unique fillers
+    while (wrongAnswers.length < desiredCount - 1) {
+        const candidate = Math.floor(Math.random() * 19) + 2; // 2-20 inclusive
+        if (candidate !== correctAnswer && !wrongAnswers.includes(candidate)) {
+            wrongAnswers.push(candidate);
         }
     }
-    
-    // Shuffle options
-    gameState.currentOptions = Array.from(options).sort(() => Math.random() - 0.5);
+
+    const options = [correctAnswer, ...wrongAnswers.slice(0, desiredCount - 1)];
+
+    // Final shuffle
+    gameState.currentOptions = options.sort(() => Math.random() - 0.5);
 }
 
 // Display the fact
@@ -247,6 +264,11 @@ function displayFact() {
 
 // Display options
 function displayOptions() {
+    if (!gameState.currentOptions || gameState.currentOptions.length === 0) {
+        optionsContainer.innerHTML = '';
+        return;
+    }
+
     optionsContainer.innerHTML = '';
     
     gameState.currentOptions.forEach(option => {
@@ -290,7 +312,6 @@ function handleAnswer(selectedOption, button) {
     // Generate next fact after delay
     setTimeout(() => {
         generateNewFact();
-        displayOptions();
     }, 1000);
 }
 
@@ -505,5 +526,4 @@ function updateSelectAllBox() {
 // Initialize on page load
 window.addEventListener('DOMContentLoaded', () => {
     init();
-    displayOptions();
 });
